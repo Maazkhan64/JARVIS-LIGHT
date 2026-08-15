@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>J.A.R.V.I.S.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+ <link rel="icon" href="jarvis .png">
+    <link rel="apple-touch-icon" href="###">
+<style>
+  :root{
+    --bg-void:#03060a;
+    --bg-panel:rgba(15,28,38,0.55);
+    --panel-border:rgba(79,224,255,0.16);
+    --cyan:#57e6ff;
+    --cyan-soft:rgba(87,230,255,0.5);
+    --cyan-dim:#1c4a58;
+    --blue:#3f7fe0;
+    --amber:#ffb454;
+    --red:#ff5566;
+    --text-dim:#6f95a6;
+    --text-mid:#a9cddb;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    background:var(--bg-void);
+    color:#e4f6ff;
+    font-family:'Rajdhani',sans-serif;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    overflow-x:hidden;
+    position:relative;
+  }
+
+  canvas#field{
+    position:fixed; inset:0;
+    z-index:0;
+    opacity:.55;
+  }
+  body::before{
+    content:'';
+    position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse 60% 45% at 50% 8%, rgba(63,127,224,0.16), transparent 60%),
+      radial-gradient(ellipse 70% 50% at 50% 100%, rgba(87,230,255,0.08), transparent 60%);
+    pointer-events:none;
+    z-index:0;
+  }
+  body::after{
+    content:'';
+    position:fixed; inset:0;
+    background-image:repeating-linear-gradient(0deg, rgba(87,230,255,0.025) 0px, rgba(87,230,255,0.025) 1px, transparent 1px, transparent 3px);
+    pointer-events:none;
+    z-index:1;
+    mix-blend-mode:overlay;
+  }
+
+  header{
+    width:100%;
+    max-width:680px;
+    padding:24px 22px 6px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    z-index:3;
+    position:relative;
+  }
+  .brand{
+    font-family:'Orbitron',sans-serif;
+    font-weight:900;
+    font-size:clamp(19px,4.4vw,24px);
+    letter-spacing:5px;
+    color:var(--cyan);
+    text-shadow:0 0 18px rgba(87,230,255,0.55), 0 0 40px rgba(87,230,255,0.2);
+  }
+  .brand span{color:var(--text-dim); font-weight:500; letter-spacing:2px;}
+  .brand small{
+    display:block;
+    font-family:'Space Mono',monospace;
+    font-size:9px;
+    letter-spacing:3px;
+    color:var(--text-dim);
+    font-weight:400;
+    margin-top:2px;
+  }
+  .header-right{ display:flex; align-items:center; gap:10px; }
+  .lang-toggle{
+    display:flex; align-items:center; gap:5px;
+    font-family:'Space Mono',monospace;
+    font-size:11px; letter-spacing:1px;
+    padding:7px 11px;
+    border:1px solid var(--panel-border);
+    border-radius:20px;
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    color:var(--text-dim);
+    cursor:pointer;
+  }
+  .lang-opt{ opacity:.5; transition:opacity .2s, color .2s; }
+  .lang-opt.active{ opacity:1; color:var(--cyan); font-weight:700; }
+  .lang-sep{ color:var(--cyan-dim); }
+
+  .status-pill{
+    font-family:'Space Mono',monospace;
+    font-size:10px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    padding:7px 13px;
+    border:1px solid var(--panel-border);
+    border-radius:20px;
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    color:var(--text-dim);
+    display:flex;
+    align-items:center;
+    gap:7px;
+  }
+  .status-pill .dot{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--text-dim);
+    transition:all .3s;
+  }
+  .status-pill.online .dot{ background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+  .status-pill.online{ color:var(--cyan); border-color:var(--cyan-dim);}
+  .status-pill.listening .dot{ background:var(--red); box-shadow:0 0 10px var(--red); animation:pulse-dot .9s infinite;}
+  .status-pill.listening{ color:var(--red); border-color:rgba(255,85,102,0.35);}
+  .status-pill.thinking .dot{ background:var(--amber); box-shadow:0 0 10px var(--amber); animation:pulse-dot .6s infinite;}
+  .status-pill.thinking{ color:var(--amber); border-color:rgba(255,180,84,0.35);}
+  @keyframes pulse-dot{0%,100%{opacity:1} 50%{opacity:.25}}
+
+  main{
+    flex:1;
+    width:100%;
+    max-width:680px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:6px 20px 20px;
+    z-index:3;
+    position:relative;
+  }
+
+  /* ---- Telemetry readout strip ---- */
+  .telemetry{
+    display:flex;
+    gap:18px;
+    font-family:'Space Mono',monospace;
+    font-size:9.5px;
+    letter-spacing:1px;
+    color:var(--text-dim);
+    margin:10px 0 4px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .telemetry span b{ color:var(--cyan); font-weight:700; }
+
+  /* --- ARC REACTOR CORE with audio-reactive rings (signature element) --- */
+  .core-wrap{
+    position:relative;
+    width:min(66vw,280px);
+    height:min(66vw,280px);
+    margin:20px auto 8px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .bracket{
+    position:absolute;
+    width:22px; height:22px;
+    border-color:var(--cyan-dim);
+    opacity:.7;
+  }
+  .bracket.tl{ top:-6px; left:-6px; border-top:2px solid; border-left:2px solid; }
+  .bracket.tr{ top:-6px; right:-6px; border-top:2px solid; border-right:2px solid; }
+  .bracket.bl{ bottom:-6px; left:-6px; border-bottom:2px solid; border-left:2px solid; }
+  .bracket.br{ bottom:-6px; right:-6px; border-bottom:2px solid; border-right:2px solid; }
+
+  svg.rings{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .ring-static{ fill:none; stroke:var(--cyan-dim); stroke-width:1; opacity:.5; }
+  .ring-dash{ fill:none; stroke:var(--cyan-dim); stroke-width:1; stroke-dasharray:4 6; opacity:.6; transform-origin:center; animation:spin 26s linear infinite; }
+  .ring-tick{ fill:none; stroke:var(--blue); stroke-width:1.4; opacity:.55; transform-origin:center; animation:spin 40s linear infinite reverse; }
+  @keyframes spin{ to{ transform:rotate(360deg);} }
+
+  canvas#wave{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+  }
+
+  .core{
+    position:relative;
+    width:38%;
+    height:38%;
+    border-radius:50%;
+    background:radial-gradient(circle at 38% 32%, #eafcff, var(--cyan) 42%, var(--blue) 78%, #061824 100%);
+    box-shadow:
+      0 0 30px 8px rgba(87,230,255,.5),
+      0 0 70px 24px rgba(63,127,224,.22),
+      inset 0 0 20px rgba(255,255,255,.55);
+    transition:box-shadow .25s ease, transform .12s ease, background .3s ease;
+  }
+  .core-wrap.active .core{ animation:breathe 1.3s ease-in-out infinite; }
+  .core-wrap.listening .core{
+    background:radial-gradient(circle at 38% 32%, #fff0d9, var(--amber) 42%, #8a4c14 82%);
+    box-shadow:0 0 34px 12px rgba(255,180,84,.6), inset 0 0 20px rgba(255,255,255,.5);
+  }
+  .core-wrap.thinking .core{
+    animation:think-spin 1s linear infinite;
+  }
+  @keyframes breathe{ 0%,100%{transform:scale(1);} 50%{transform:scale(1.05);} }
+  @keyframes think-spin{ 0%{filter:hue-rotate(0deg);} 100%{filter:hue-rotate(20deg);} }
+
+  .transcript-area{
+    width:100%;
+    min-height:64px;
+    text-align:center;
+    margin:12px 0 4px;
+    font-size:clamp(15px,4.2vw,19px);
+    font-weight:500;
+    line-height:1.4;
+    color:#e4f6ff;
+  }
+  .transcript-area .placeholder{ color:var(--text-dim); font-weight:400; }
+  .transcript-area .tag{
+    display:block;
+    font-family:'Space Mono',monospace;
+    font-size:10px;
+    letter-spacing:3px;
+    color:var(--cyan);
+    margin-bottom:7px;
+    text-transform:uppercase;
+    opacity:.85;
+  }
+  .cursor-blink{
+    display:inline-block; width:8px; height:1em; background:var(--cyan);
+    margin-left:2px; vertical-align:text-bottom;
+    animation:blink 1s step-start infinite;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  .mic-btn{
+    width:76px; height:76px;
+    border-radius:50%;
+    border:1px solid var(--panel-border);
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    color:var(--cyan);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+    margin:10px 0 2px;
+    transition:all .2s;
+    position:relative;
+  }
+  .mic-btn:hover{ background:rgba(87,230,255,0.1); }
+  .mic-btn.active{
+    background:rgba(255,85,102,0.14);
+    border-color:rgba(255,85,102,.55);
+    color:var(--red);
+    box-shadow:0 0 22px rgba(255,85,102,.35);
+  }
+  .mic-btn.engaged{
+    border-color:rgba(87,230,255,.55);
+    box-shadow:0 0 14px rgba(87,230,255,.3);
+  }
+  .mic-btn::after{
+    content:'';
+    position:absolute; inset:-8px;
+    border-radius:50%;
+    border:1px solid var(--panel-border);
+    opacity:0;
+    transition:opacity .2s;
+  }
+  .mic-btn.active::after{ opacity:1; animation:ripple 1.4s ease-out infinite; }
+  @keyframes ripple{ 0%{ transform:scale(1); opacity:.6; } 100%{ transform:scale(1.5); opacity:0; } }
+  .mic-btn svg{ width:28px; height:28px; }
+  .mic-hint{ font-family:'Space Mono',monospace; font-size:10.5px; letter-spacing:2px; color:var(--text-dim); text-transform:uppercase; margin-bottom:20px;}
+
+  .textrow{
+    width:100%;
+    display:flex;
+    gap:8px;
+    margin-bottom:16px;
+  }
+  .textrow input{
+    flex:1;
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    border:1px solid var(--panel-border);
+    border-radius:10px;
+    padding:13px 15px;
+    color:#e4f6ff;
+    font-family:'Rajdhani',sans-serif;
+    font-size:15px;
+    font-weight:500;
+    outline:none;
+  }
+  .textrow input::placeholder{ color:var(--text-dim); }
+  .textrow input:focus{ border-color:var(--cyan); box-shadow:0 0 0 3px rgba(87,230,255,.12); }
+  .textrow button{
+    background:linear-gradient(135deg, var(--cyan), var(--blue));
+    color:#03141c;
+    border:none;
+    border-radius:10px;
+    padding:0 20px;
+    font-weight:700;
+    font-family:'Orbitron',sans-serif;
+    font-size:12px;
+    letter-spacing:1.5px;
+    cursor:pointer;
+    transition:transform .12s, filter .12s;
+  }
+  .textrow button:hover{ filter:brightness(1.1); }
+  .textrow button:active{ transform:scale(.95); }
+
+  .chips{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:20px;
+  }
+  .chip{
+    font-family:'Space Mono',monospace;
+    font-size:11px;
+    padding:8px 13px;
+    border:1px solid var(--panel-border);
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    border-radius:16px;
+    color:var(--text-dim);
+    cursor:pointer;
+    letter-spacing:.5px;
+    transition:all .15s;
+  }
+  .chip:hover{ color:var(--cyan); border-color:var(--cyan); background:rgba(87,230,255,.08); transform:translateY(-1px); }
+
+  .log-wrap{
+    width:100%;
+    border-top:1px solid var(--panel-border);
+    padding-top:12px;
+  }
+  .log-label{
+    font-family:'Space Mono',monospace;
+    font-size:9.5px;
+    letter-spacing:3px;
+    color:var(--cyan-dim);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  .log{
+    width:100%;
+    max-height:220px;
+    overflow-y:auto;
+    display:flex;
+    flex-direction:column;
+    gap:12px;
+  }
+  .log::-webkit-scrollbar{ width:5px; }
+  .log::-webkit-scrollbar-thumb{ background:var(--cyan-dim); border-radius:3px; }
+  .entry{
+    font-size:14px; line-height:1.5;
+    padding:10px 12px;
+    border-radius:10px;
+    background:var(--bg-panel);
+    backdrop-filter:blur(10px);
+    border:1px solid transparent;
+    animation:entry-in .25s ease;
+  }
+  @keyframes entry-in{ from{ opacity:0; transform:translateY(4px);} to{ opacity:1; transform:translateY(0);} }
+  .entry.user{ border-color:rgba(255,180,84,0.18); }
+  .entry.jarvis{ border-color:var(--panel-border); }
+  .entry .who{
+    font-family:'Orbitron',sans-serif;
+    font-size:9.5px;
+    letter-spacing:2px;
+    margin-right:8px;
+  }
+  .entry.user .who{ color:var(--amber); }
+  .entry.jarvis .who{ color:var(--cyan); }
+  .entry .msg{ color:var(--text-mid); white-space:pre-wrap; word-break:break-word; }
+  .entry .msg code.inline{
+    background:rgba(87,230,255,0.08);
+    color:var(--cyan);
+    padding:1px 5px;
+    border-radius:4px;
+    font-family:'Space Mono',monospace;
+    font-size:12.5px;
+  }
+  .codeblock{
+    background:#040c12;
+    border:1px solid var(--panel-border);
+    border-radius:8px;
+    margin:8px 0;
+    overflow:hidden;
+  }
+  .codeblock .cb-head{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:6px 10px;
+    background:rgba(87,230,255,0.06);
+    font-family:'Space Mono',monospace;
+    font-size:10px;
+    letter-spacing:1px;
+    color:var(--text-dim);
+    text-transform:uppercase;
+  }
+  .codeblock .cb-copy{
+    background:none; border:1px solid var(--panel-border); color:var(--cyan);
+    font-family:'Space Mono',monospace; font-size:9.5px; letter-spacing:1px;
+    padding:3px 8px; border-radius:5px; cursor:pointer;
+  }
+  .codeblock pre{
+    margin:0; padding:12px; overflow-x:auto;
+    font-family:'Space Mono',monospace; font-size:12.5px; line-height:1.5;
+    color:#c9f3ff;
+  }
+
+  footer{
+    width:100%;
+    text-align:center;
+    font-family:'Space Mono',monospace;
+    font-size:9.5px;
+    letter-spacing:2px;
+    color:var(--cyan-dim);
+    padding:10px 0 20px;
+    text-transform:uppercase;
+    z-index:3;
+    position:relative;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .ring-dash,.ring-tick,.core-wrap.active .core,.core-wrap.listening .core,
+    .status-pill.listening .dot,.status-pill.thinking .dot,.mic-btn.active::after{ animation:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="field"></canvas>
+
+<header>
+  <div class="brand">J.A.R.V.I.S<span>.</span><small>NEURAL INTERFACE</small></div>
+  <div class="header-right">
+    <button class="lang-toggle" id="langToggle" aria-label="Toggle language">
+      <span class="lang-opt active" id="optEn">EN</span><span class="lang-sep">/</span><span class="lang-opt" id="optUr">اردو</span>
+    </button>
+    <div class="status-pill online" id="statusPill"><span class="dot"></span><span id="statusText">Online</span></div>
+  </div>
+</header>
+
+<main>
+  <div class="telemetry" id="telemetry">
+    <span>CORE <b id="tCore">STABLE</b></span>
+    <span>LATENCY <b id="tLatency">—</b></span>
+    <span>SESSION <b id="tSession">00:00</b></span>
+  </div>
+
+  <div class="core-wrap" id="coreWrap">
+    <div class="bracket tl"></div>
+    <div class="bracket tr"></div>
+    <div class="bracket bl"></div>
+    <div class="bracket br"></div>
+    <svg class="rings" viewBox="0 0 200 200">
+      <circle class="ring-static" cx="100" cy="100" r="98"/>
+      <circle class="ring-dash" cx="100" cy="100" r="84"/>
+      <circle class="ring-tick" cx="100" cy="100" r="70" stroke-dasharray="1 11"/>
+    </svg>
+    <canvas id="wave" width="280" height="280"></canvas>
+    <div class="core" id="core"></div>
+  </div>
+
+  <div class="transcript-area" id="transcriptArea">
+    <span class="tag">Awaiting Input</span>
+    <span class="placeholder">Tap the mic and speak (English or Urdu), or type a command below.</span>
+  </div>
+
+  <button class="mic-btn" id="micBtn" aria-label="Start listening">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+  </button>
+  <div class="mic-hint" id="micHint">Tap to speak</div>
+
+  <div class="textrow">
+    <input type="text" id="textInput" placeholder="Type a command…" autocomplete="off">
+    <button id="sendBtn">SEND</button>
+  </div>
+
+  <div class="chips">
+    <div class="chip" data-cmd="What time is it?">TIME</div>
+    <div class="chip" data-cmd="What's today's date?">DATE</div>
+    <div class="chip" data-cmd="Set a reminder for 5 minutes to check the oven">REMINDER</div>
+    <div class="chip" data-cmd="Calculate 24 * 17">CALCULATE</div>
+    <div class="chip" data-cmd="Open YouTube and search lofi music">OPEN YOUTUBE</div>
+    <div class="chip" data-cmd="Search Google for weather today">SEARCH GOOGLE</div>
+    <div class="chip" data-cmd="Write a python function to reverse a string">CODE HELP</div>
+    <div class="chip" data-cmd="Tell me a joke">JOKE</div>
+  </div>
+
+  <div class="log-wrap">
+    <div class="log-label">// Session Log</div>
+    <div class="log" id="log"></div>
+  </div>
+</main>
+
+<footer>Local voice + neural reasoning · v2.0</footer>
+
+<script>
+/* ---------------- Particle field background ---------------- */
+const fieldCanvas = document.getElementById('field');
+const fctx = fieldCanvas.getContext('2d');
+let particles = [];
+function resizeField(){
+  fieldCanvas.width = window.innerWidth;
+  fieldCanvas.height = window.innerHeight;
+}
+function initParticles(){
+  const count = Math.min(70, Math.floor(window.innerWidth/18));
+  particles = Array.from({length:count}, () => ({
+    x: Math.random()*fieldCanvas.width,
+    y: Math.random()*fieldCanvas.height,
+    r: Math.random()*1.4+0.3,
+    vx: (Math.random()-0.5)*0.15,
+    vy: (Math.random()-0.5)*0.15,
+    a: Math.random()*0.5+0.15
+  }));
+}
+function drawField(){
+  fctx.clearRect(0,0,fieldCanvas.width,fieldCanvas.height);
+  fctx.fillStyle = '#57e6ff';
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy;
+    if(p.x<0) p.x=fieldCanvas.width; if(p.x>fieldCanvas.width) p.x=0;
+    if(p.y<0) p.y=fieldCanvas.height; if(p.y>fieldCanvas.height) p.y=0;
+    fctx.globalAlpha = p.a;
+    fctx.beginPath();
+    fctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    fctx.fill();
+  });
+  fctx.globalAlpha = 1;
+  requestAnimationFrame(drawField);
+}
+resizeField(); initParticles(); drawField();
+window.addEventListener('resize', () => { resizeField(); initParticles(); });
+
+/* ---------------- Session timer ---------------- */
+const sessionStart = Date.now();
+setInterval(() => {
+  const s = Math.floor((Date.now()-sessionStart)/1000);
+  const mm = String(Math.floor(s/60)).padStart(2,'0');
+  const ss = String(s%60).padStart(2,'0');
+  document.getElementById('tSession').textContent = `${mm}:${ss}`;
+}, 1000);
+
+/* ---------------- Core elements ---------------- */
+const core = document.getElementById('coreWrap');
+const micBtn = document.getElementById('micBtn');
+const micHint = document.getElementById('micHint');
+const statusPill = document.getElementById('statusPill');
+const statusText = document.getElementById('statusText');
+const transcriptArea = document.getElementById('transcriptArea');
+const textInput = document.getElementById('textInput');
+const sendBtn = document.getElementById('sendBtn');
+const log = document.getElementById('log');
+const tLatency = document.getElementById('tLatency');
+const tCore = document.getElementById('tCore');
+
+let listening = false;
+let recognition = null;
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+/* ---------------- Language mode (EN / UR) ---------------- */
+let currentLang = 'en'; // 'en' or 'ur'
+const langToggle = document.getElementById('langToggle');
+const optEn = document.getElementById('optEn');
+const optUr = document.getElementById('optUr');
+
+function applyLangUI(){
+  optEn.classList.toggle('active', currentLang==='en');
+  optUr.classList.toggle('active', currentLang==='ur');
+  if(recognition){ recognition.lang = currentLang==='ur' ? 'ur-PK' : 'en-US'; }
+  textInput.placeholder = currentLang==='ur' ? 'Command likhein…' : 'Type a command…';
+  micHint.textContent = listening ? micHint.textContent : (currentLang==='ur' ? 'Bolne ke liye tap karein' : 'Tap to speak');
+}
+let langManuallySet = false;
+langToggle.addEventListener('click', () => {
+  currentLang = currentLang === 'en' ? 'ur' : 'en';
+  langManuallySet = true;
+  applyLangUI();
+});
+
+function detectLangFromText(text){
+  // Arabic/Urdu script -> definitely Urdu
+  if(/[\u0600-\u06FF]/.test(text)) return 'ur';
+  // Roman Urdu heuristic: common Urdu words typed/spoken in Latin script
+  const romanUrduWords = /\b(hai|hain|nahi|nhi|kya|kia|kar|karo|kro|karein|kren|mujhe|mujhy|aap|ap|tum|tumhe|yaad|dilana|dila|waqt|tareekh|aaj|kal|kholo|khol|khulo|bata|batao|chahiye|zaroor|theek|thik|acha|accha|bhai|jani|yr|yar|per|pe|wala|wali|hoga|hogi|mera|meri|apna|apni|kaise|kesy|kesay|kb|kab)\b/i;
+  const hasLatinLetters = /[a-zA-Z]/.test(text);
+  if(hasLatinLetters && romanUrduWords.test(text)) return 'ur';
+  return currentLang;
+}
+
+/* ---------------- Normalize Urdu-script commands to roman keywords ----------------
+   The recognizer often returns real Urdu script (not roman) when recognition.lang
+   is 'ur-PK'. The command regexes below key off roman words like "kholo"/"search"/
+   "youtube", so without this translation step, spoken Urdu commands silently fail
+   to match and fall through to the AI (or nothing). */
+function normalizeCmd(text){
+  let s = text;
+  const map = [
+    [/یوٹیوب/g, 'youtube'], [/گوگل/g, 'google'], [/جی ?میل/g, 'gmail'],
+    [/نقشہ|میپس/g, 'maps'], [/واٹس ?ایپ/g, 'whatsapp'], [/فیس ?بک/g, 'facebook'],
+    [/انسٹاگرام/g, 'instagram'], [/ٹویٹر/g, 'twitter'],
+    [/کھول دو|کھول دیں|کھولیں|کھولو/g, 'kholo'],
+    [/تلاش کرو|تلاش کریں|سرچ کرو|سرچ کریں|ڈھونڈو|ڈھونڈیں/g, 'search'],
+    [/چلاؤ|چلا دو|بجاؤ|بجا دو/g, 'chalao'],
+    [/گانا/g, 'gana'], [/ویڈیو/g, 'video'],
+    [/پر|پہ/g, 'pe'], [/کے لیے|کے لئے/g, 'ke liye'],
+    [/وقت|ٹائم/g, 'waqt'], [/تاریخ/g, 'tareekh'], [/آج/g, 'aaj'],
+    [/یاد دلانا|یاد دہانی|یاد کروانا|یاد کرا/g, 'yaad dila'],
+    [/منٹ/g, 'minute'], [/گھنٹے|گھنٹہ/g, 'ghante'], [/سیکنڈ/g, 'second'],
+  ];
+  map.forEach(([re, rep]) => { s = s.replace(re, rep); });
+  return s;
+}
+
+/* ---------------- State for no-API-key features ---------------- */
+let guessGame = { active: false, target: 0, attempts: 0 };
+let stopwatchStart = null;
+
+function isReminderPhraseCheck(t){
+  return /reminder|yaad dila|yaad dahani|yaad krwa|yaad kra/i.test(t);
+}
+
+// Short beep using the Web Audio API — no sound file needed.
+function playBeep(){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.5);
+    setTimeout(() => ctx.close(), 600);
+  }catch(e){ /* ignore if audio unavailable */ }
+}
+
+/* ---------------- Async no-key commands: weather, currency, battery ---------------- */
+const CITY_COORDS = {
+  karachi: [24.8607, 67.0011], lahore: [31.5497, 74.3436], islamabad: [33.6844, 73.0479],
+  multan: [30.1575, 71.5249], faisalabad: [31.4504, 73.1350], peshawar: [34.0151, 71.5249],
+  quetta: [30.1798, 66.9750], rawalpindi: [33.5651, 73.0169], london: [51.5072, -0.1276],
+  "new york": [40.7128, -74.0060], dubai: [25.2048, 55.2708], delhi: [28.7041, 77.1025],
+  mumbai: [19.0760, 72.8777]
+};
+const WEATHER_CODES = {
+  0:['Clear sky','Saaf aasman'], 1:['Mostly clear','Zyadatar saaf'], 2:['Partly cloudy','Halke baadal'],
+  3:['Overcast','Baadal chhaye hue'], 45:['Foggy','Dhund'], 48:['Foggy','Dhund'],
+  51:['Light drizzle','Halki phuhaar'], 61:['Light rain','Halki baarish'], 63:['Rain','Baarish'],
+  65:['Heavy rain','Tez baarish'], 80:['Rain showers','Baarish ke jhoke'], 95:['Thunderstorm','Toofan']
+};
+async function tryAsyncCommand(raw){
+  const t = normalizeCmd(raw).trim().toLowerCase();
+
+  if(/mausam|weather/.test(t)){
+    let city = 'karachi';
+    for(const name of Object.keys(CITY_COORDS)){ if(t.includes(name)) { city = name; break; } }
+    const [lat, lon] = CITY_COORDS[city];
+    try{
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode&timezone=auto`);
+      const data = await res.json();
+      const temp = Math.round(data.current.temperature_2m);
+      const code = data.current.weathercode;
+      const desc = WEATHER_CODES[code] || ['Weather data', 'Mausam ki maloomat'];
+      const cityLabel = city.charAt(0).toUpperCase() + city.slice(1);
+      return currentLang==='ur'
+        ? `${cityLabel} mein abhi ${temp}°C hai — ${desc[1]}.`
+        : `It's ${temp}°C in ${cityLabel} right now — ${desc[0]}.`;
+    }catch(e){
+      return currentLang==='ur' ? "Mausam ki maloomat nahi mil saki, internet check karein." : "Couldn't fetch the weather, check your internet.";
+    }
+  }
+
+  const CUR = { dollar:'USD', dollars:'USD', usd:'USD', rupee:'PKR', rupees:'PKR', pkr:'PKR', euro:'EUR', euros:'EUR', eur:'EUR', pound:'GBP', pounds:'GBP', gbp:'GBP' };
+  const curMatch = t.match(/(\d+(?:\.\d+)?)\s*(dollars?|usd|rupees?|pkr|euros?|eur|pounds?|gbp)\b(?:.*?\b(dollars?|usd|rupees?|pkr|euros?|eur|pounds?|gbp)\b)?/i);
+  if(curMatch && /kitne|convert|to |mein|=/.test(t)){
+    const amount = parseFloat(curMatch[1]);
+    const from = CUR[curMatch[2].toLowerCase()];
+    let to = curMatch[3] ? CUR[curMatch[3].toLowerCase()] : (from === 'PKR' ? 'USD' : 'PKR');
+    if(from === to) to = (from === 'PKR' ? 'USD' : 'PKR');
+    try{
+      const res = await fetch(`https://api.frankfurter.app/latest?amount=${amount}&from=${from}&to=${to}`);
+      const data = await res.json();
+      const converted = data.rates[to];
+      return currentLang==='ur'
+        ? `${amount} ${from} = ${converted} ${to} (aaj ki rate).`
+        : `${amount} ${from} is about ${converted} ${to} (today's rate).`;
+    }catch(e){
+      return currentLang==='ur' ? "Currency rate nahi mil saki, internet check karein." : "Couldn't fetch the exchange rate, check your internet.";
+    }
+  }
+
+  if(/battery/.test(t)){
+    if(navigator.getBattery){
+      try{
+        const battery = await navigator.getBattery();
+        const pct = Math.round(battery.level*100);
+        const charging = battery.charging;
+        return currentLang==='ur'
+          ? `Battery ${pct}% hai${charging ? ', charge ho rahi hai.' : '.'}`
+          : `Battery is at ${pct}%${charging ? ', currently charging.' : '.'}`;
+      }catch(e){ /* fall through */ }
+    }
+    return currentLang==='ur' ? "Ye browser battery status nahi de sakta." : "This browser can't report battery status.";
+  }
+
+  if(/good morning|subh bakhair/.test(t)){
+    const now = new Date();
+    const timeStr = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    const notes = JSON.parse(localStorage.getItem('jarvis_notes') || '[]');
+    let weatherPart = '';
+    try{
+      const [lat, lon] = CITY_COORDS.karachi;
+      const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weathercode&timezone=auto`);
+      const data = await res.json();
+      const temp = Math.round(data.current.temperature_2m);
+      const desc = WEATHER_CODES[data.current.weathercode] || ['clear', 'saaf'];
+      weatherPart = currentLang==='ur' ? `Mausam ${temp}°C, ${desc[1]}.` : `It's ${temp}°C, ${desc[0]}.`;
+    }catch(e){ /* skip weather if it fails */ }
+    const notesPart = notes.length
+      ? (currentLang==='ur' ? `Aapke ${notes.length} notes pending hain.` : `You have ${notes.length} notes pending.`)
+      : '';
+    return currentLang==='ur'
+      ? `Good morning! Abhi ${timeStr} baj rahe hain. ${weatherPart} ${notesPart}`.trim()
+      : `Good morning! It's ${timeStr}. ${weatherPart} ${notesPart}`.trim();
+  }
+
+  return null;
+}
+
+/* ---------------- "Open X" command handling ---------------- */
+function tryOpenCommand(raw){
+  const t = normalizeCmd(raw).trim().toLowerCase().replace(/[.,!?؟۔]+$/g, '').trim();
+  // "open youtube and search X" / "youtube pe X chalao" / "search X on youtube" / "X youtube pe kholo"
+  let m = t.match(/(?:open |kholo |khol do )?youtube.*?(?:search|for|pe|per|play|chalao|kholo)\s+(.+)/i)
+        || t.match(/play\s+(.+?)\s+(?:video|song|gana)/i)
+        || t.match(/^(.+?)\s+(?:ka video|ki video)\s+(?:chalao|kholo)/i)
+        || t.match(/search\s+(.+?)\s+(?:on|pe|per)\s+youtube/i)
+        || t.match(/^(.+?)\s+youtube\s+pe\s+(?:kholo|khol do|search karo)/i);
+  if(m && m[1]){
+    const q = m[1].trim();
+    window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank');
+    return currentLang==='ur' ? `Theek hai, YouTube par "${q}" khol raha hoon.` : `Sure, opening YouTube results for "${q}".`;
+  }
+  m = t.match(/(?:open |kholo |khol do )?google.*?(?:search|for|pe|per)\s+(.+)/i)
+    || t.match(/search\s+(.+?)\s+(?:on|pe|per)\s+google/i)
+    || t.match(/^google\s+(?:kar[o]?|kholo)\s+(.+)/i);
+  if(m && m[1]){
+    const q = m[1].trim();
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank');
+    return currentLang==='ur' ? `Google par "${q}" search kar raha hoon.` : `Searching Google for "${q}".`;
+  }
+  const knownSites = {
+    youtube:'https://youtube.com', google:'https://google.com', maps:'https://maps.google.com',
+    gmail:'https://mail.google.com', whatsapp:'https://web.whatsapp.com', facebook:'https://facebook.com',
+    instagram:'https://instagram.com', twitter:'https://twitter.com', x:'https://twitter.com',
+    amazon:'https://amazon.com', netflix:'https://netflix.com', spotify:'https://open.spotify.com',
+    wikipedia:'https://wikipedia.org', linkedin:'https://linkedin.com', github:'https://github.com',
+    reddit:'https://reddit.com', gmaps:'https://maps.google.com', drive:'https://drive.google.com',
+    calendar:'https://calendar.google.com', translate:'https://translate.google.com'
+  };
+
+  // standalone: "open youtube" / "youtube kholo" / "kholo youtube" / "khol do youtube" (no query)
+  const hasOpenPrefix = /^(open|kholo|khol do)\s+/i.test(t);
+  const hasKholoSuffix = /\s+(kholo|khol do)$/i.test(t);
+  if(hasOpenPrefix || hasKholoSuffix){
+    const site = t.replace(/^(open|kholo|khol do)\s+/i,'').replace(/\s+(kholo|khol do)$/i,'').trim();
+    if(knownSites[site]){
+      window.open(knownSites[site], '_blank');
+      return currentLang==='ur' ? `${site} khol diya.` : `Opening ${site}.`;
+    }
+    // generic: unknown app/site name -> best-effort open its likely homepage
+    if(site && site.split(' ').length <= 3){
+      const guess = 'https://www.' + site.replace(/\s+/g,'') + '.com';
+      window.open(guess, '_blank');
+      return currentLang==='ur' ? `"${site}" kholne ki koshish kar raha hoon.` : `Trying to open "${site}".`;
+    }
+  }
+
+  // generic "search X" / "X search karo" with no site named -> default to Google
+  m = t.match(/^search\s+(.+)$/i) || t.match(/^(.+?)\s+search\s+karo$/i) || t.match(/^(.+?)\s+ko\s+search\s+karo$/i);
+  if(m && m[1]){
+    const q = m[1].trim();
+    window.open('https://www.google.com/search?q=' + encodeURIComponent(q), '_blank');
+    return currentLang==='ur' ? `Google par "${q}" search kar raha hoon.` : `Searching Google for "${q}".`;
+  }
+
+  return null;
+}
+
+function setStatus(mode){
+  statusPill.className = 'status-pill';
+  core.classList.remove('listening','thinking');
+  if(mode === 'online'){ statusPill.classList.add('online'); statusText.textContent = 'Online'; tCore.textContent='STABLE'; }
+  else if(mode === 'listening'){ statusPill.classList.add('listening'); statusText.textContent = 'Listening'; core.classList.add('listening'); tCore.textContent='CAPTURING'; }
+  else if(mode === 'thinking'){ statusPill.classList.add('thinking'); statusText.textContent = 'Processing'; core.classList.add('thinking'); tCore.textContent='ANALYZING'; }
+}
+setStatus('online');
+
+function setTranscript(tag, text, isPlaceholder){
+  transcriptArea.innerHTML = `<span class="tag">${tag}</span><span class="${isPlaceholder ? 'placeholder' : ''}">${text}</span>`;
+}
+
+function escapeHtml(str){
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderMsgHtml(msg){
+  // split on fenced code blocks ```lang\ncode\n```
+  const parts = msg.split(/```([a-zA-Z0-9]*)\n?([\s\S]*?)```/g);
+  let html = '';
+  for(let i=0;i<parts.length;i+=3){
+    const text = parts[i] || '';
+    const lang = parts[i+1];
+    const code = parts[i+2];
+    if(text){
+      // inline code with single backticks
+      const withInline = escapeHtml(text).replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+      html += withInline;
+    }
+    if(code !== undefined){
+      const cbId = 'cb_' + Math.random().toString(36).slice(2,9);
+      html += `<div class="codeblock"><div class="cb-head"><span>${(lang||'code')}</span><button class="cb-copy" onclick="copyCode('${cbId}')">COPY</button></div><pre id="${cbId}"><code>${escapeHtml(code.trim())}</code></pre></div>`;
+    }
+  }
+  return html;
+}
+
+function copyCode(id){
+  const el = document.getElementById(id);
+  if(el){ navigator.clipboard.writeText(el.textContent); }
+}
+
+function addLogEntry(who, msg){
+  const div = document.createElement('div');
+  div.className = 'entry ' + (who === 'You' ? 'user' : 'jarvis');
+  div.innerHTML = `<span class="who">${who === 'You' ? 'YOU' : 'JARVIS'}</span><span class="msg">${renderMsgHtml(msg)}</span>`;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+function speak(text){
+  if(!('speechSynthesis' in window)){ maybeRestartListening(); return; }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.rate = 1.02;
+  utter.pitch = 0.9;
+  const voices = window.speechSynthesis.getVoices();
+  let preferred;
+  if(currentLang === 'ur'){
+    preferred = voices.find(v => /ur-PK|ur_PK|Urdu/i.test(v.lang) || /Urdu/i.test(v.name))
+              || voices.find(v => /hi-IN/i.test(v.lang)); // Hindi voice as closest fallback for Urdu phonetics
+    if(preferred){ utter.lang = preferred.lang; utter.voice = preferred; }
+    // if no Urdu/Hindi voice is installed on this device, leave lang/voice unset
+    // so the browser uses its default voice rather than staying silent.
+  }else{
+    preferred = voices.find(v => /en-GB|Daniel|Google UK English Male/i.test(v.name));
+    utter.lang = 'en-US';
+    if(preferred) utter.voice = preferred;
+  }
+  core.classList.add('active');
+  startFakeWave();
+  utter.onend = () => { core.classList.remove('active'); stopFakeWave(); maybeRestartListening(); };
+  utter.onerror = () => { core.classList.remove('active'); stopFakeWave(); maybeRestartListening(); };
+  window.speechSynthesis.speak(utter);
+}
+
+/* ---------------- Waveform visualizer on the core ring ---------------- */
+const waveCanvas = document.getElementById('wave');
+const wctx = waveCanvas.getContext('2d');
+let audioCtx, analyser, dataArray, micSource, rafId;
+let fakeRafId;
+
+function drawWaveFromData(arr){
+  const w = waveCanvas.width, h = waveCanvas.height;
+  const cx = w/2, cy = h/2;
+  wctx.clearRect(0,0,w,h);
+  const bars = 48;
+  const step = Math.floor(arr.length/bars);
+  wctx.strokeStyle = core.classList.contains('listening') ? 'rgba(255,180,84,0.85)' : 'rgba(87,230,255,0.85)';
+  wctx.lineWidth = 2;
+  for(let i=0;i<bars;i++){
+    const v = arr[i*step] / 255;
+    const angle = (i/bars) * Math.PI*2;
+    const rInner = 100;
+    const rOuter = rInner + v*30 + 4;
+    const x1 = cx + Math.cos(angle)*rInner;
+    const y1 = cy + Math.sin(angle)*rInner;
+    const x2 = cx + Math.cos(angle)*rOuter;
+    const y2 = cy + Math.sin(angle)*rOuter;
+    wctx.globalAlpha = 0.3 + v*0.7;
+    wctx.beginPath();
+    wctx.moveTo(x1,y1);
+    wctx.lineTo(x2,y2);
+    wctx.stroke();
+  }
+  wctx.globalAlpha = 1;
+}
+
+function startMicVisualizer(stream){
+  try{
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 128;
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+    micSource = audioCtx.createMediaStreamSource(stream);
+    micSource.connect(analyser);
+    const loop = () => {
+      analyser.getByteFrequencyData(dataArray);
+      drawWaveFromData(dataArray);
+      rafId = requestAnimationFrame(loop);
+    };
+    loop();
+  }catch(e){ /* silently ignore if mic access for viz fails */ }
+}
+function stopMicVisualizer(){
+  if(rafId) cancelAnimationFrame(rafId);
+  wctx.clearRect(0,0,waveCanvas.width,waveCanvas.height);
+  if(audioCtx){ audioCtx.close().catch(()=>{}); audioCtx=null; }
+}
+function startFakeWave(){
+  const fake = new Uint8Array(64);
+  const loop = () => {
+    for(let i=0;i<fake.length;i++){
+      fake[i] = 60 + Math.random()*140*Math.abs(Math.sin(Date.now()/200+i));
+    }
+    drawWaveFromData(fake);
+    fakeRafId = requestAnimationFrame(loop);
+  };
+  loop();
+}
+function stopFakeWave(){
+  if(fakeRafId) cancelAnimationFrame(fakeRafId);
+  wctx.clearRect(0,0,waveCanvas.width,waveCanvas.height);
+}
+
+/* ---------------- Basic command handling ---------------- */
+function tryBasicCommand(raw){
+  const t = normalizeCmd(raw).trim().toLowerCase().replace(/[.,!?؟۔]+$/g, '').trim();
+
+  // ---- Number-guessing game takes priority while active (a bare number is a guess) ----
+  if(guessGame.active && /^\d+$/.test(t.trim())){
+    const guess = parseInt(t.trim());
+    guessGame.attempts++;
+    if(guess === guessGame.target){
+      const n = guessGame.attempts; guessGame.active = false;
+      return currentLang==='ur' ? `Sahi jawab! Number ${guessGame.target} tha. Aapne ${n} koshishon mein guess kiya. 🎉` : `Correct! It was ${guessGame.target}. You got it in ${n} tries. 🎉`;
+    }
+    const hint = guess < guessGame.target ? (currentLang==='ur' ? 'Number isse bada hai.' : 'Higher.') : (currentLang==='ur' ? 'Number isse chhota hai.' : 'Lower.');
+    return hint;
+  }
+
+  if((/\btime\b|waqt|time kya/.test(t)) && !/set a reminder|reminder/.test(t)){
+    const now = new Date();
+    const str = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    return currentLang==='ur' ? `Abhi ${str} baj rahe hain.` : `It's ${str}.`;
+  }
+  if(/\bdate\b|today|tareekh|aaj/.test(t)){
+    const now = new Date();
+    const str = now.toLocaleDateString([], {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+    return currentLang==='ur' ? `Aaj ${str} hai.` : `Today is ${str}.`;
+  }
+  if(/calculate|[\d]\s*[\+\-\*\/]\s*[\d]/.test(t)){
+    const expr = t.replace(/calculate/g,'').match(/[\d\s()+\-*/.%]+/);
+    if(expr){
+      try{
+        const cleaned = expr[0].replace(/[^0-9+\-*/.() ]/g,'');
+        if(cleaned.trim().length){
+          const result = Function('"use strict"; return (' + cleaned + ')')();
+          if(typeof result === 'number' && isFinite(result)){
+            return `That comes to ${result}.`;
+          }
+        }
+      }catch(e){ /* fall through to AI */ }
+    }
+  }
+  const isReminderPhrase = /^set a reminder|remind me|reminder|yaad dila|yaad dahani|yaad krwa|yaad kra/i.test(t);
+  const timeMatch = t.match(/(\d+)\s*(minute|min|mins|second|sec|secs|hour|hrs?|ghante|ghanta|minute|mint)/i);
+  if(isReminderPhrase || (timeMatch && /reminder|yaad|remind/i.test(t))){
+    if(timeMatch){
+      let amount = parseInt(timeMatch[1]);
+      let unitRaw = timeMatch[2].toLowerCase();
+      let ms;
+      if(/^sec/.test(unitRaw)) ms = amount*1000;
+      else if(/^(min|mint)/.test(unitRaw)) ms = amount*60000;
+      else ms = amount*3600000; // hour/hrs/ghante/ghanta
+      const unitLabel = /^sec/.test(unitRaw) ? 'seconds' : /^(min|mint)/.test(unitRaw) ? 'minutes' : 'hours';
+      // extract what to remind about: text after "to" (EN) or after the time phrase (UR)
+      let what = t.split(/\bto\s+/i)[1];
+      if(!what){
+        const afterTime = t.split(timeMatch[0])[1];
+        what = afterTime ? afterTime.replace(/^\s*(mein|main|k liye|ke liye|ki|ka|se|,)?\s*/i,'').trim() : '';
+      }
+      if(!what) what = currentLang==='ur' ? 'aapka reminder' : 'your reminder';
+      const lockedLang = currentLang;
+      setTimeout(() => {
+        const msg = lockedLang==='ur' ? `⏰ Yaad dahani: ${what}` : `⏰ Reminder: ${what}`;
+        addLogEntry('JARVIS', msg);
+        speak(lockedLang==='ur' ? `Sir, yaad dahani: ${what}` : `Sir, this is your reminder: ${what}`);
+      }, ms);
+      return currentLang==='ur'
+        ? `Reminder ${amount} ${unitLabel} baad ke liye set kar diya — "${what}".`
+        : `Reminder set for ${amount} ${unitLabel} from now — "${what}".`;
+    }
+    return currentLang==='ur'
+      ? `Waqt bhi bataiye, jaise "10 minute mein mujhe call karne ki yaad dilana."`
+      : `Please specify a time, for example "remind me in 10 minutes to call back."`;
+  }
+  if(/joke|mazak/.test(t)){
+    const jokesEn = [
+      "I would tell you a UDP joke, but you might not get it.",
+      "There are 10 types of people: those who understand binary, and those who don't.",
+      "I told my computer I needed a break, and it said no problem — it'll go to sleep too."
+    ];
+    const jokesUr = [
+      "Computer ne kaha usay break chahiye, to wo khud hi sleep mode mein chala gaya.",
+      "Do types ke log hote hain: jo binary samajhte hain, aur jo nahi samajhte.",
+      "Mera WiFi aur meri motivation mein ek cheez common hai — dono bar bar disconnect ho jate hain."
+    ];
+    const arr = currentLang==='ur' ? jokesUr : jokesEn;
+    return arr[Math.floor(Math.random()*arr.length)];
+  }
+  if(/^(hi|hello|hey|salam|assalam)\b/.test(t)){
+    return currentLang==='ur' ? "Ji, hukum kijiye. Main kis tarah madad karoon?" : "At your service. What can I do for you?";
+  }
+  // ---- Unit converter (km<->miles, kg<->lbs, C<->F, m<->ft) — pure math, no internet ----
+  const unitMatch = t.match(/(-?\d+(?:\.\d+)?)\s*(km|kilometers?|miles?|mi|kg|kilograms?|lbs?|pounds?|celsius|fahrenheit|°?c\b|°?f\b|meters?|\bm\b|feet|foot|ft)\b.*?(?:to|mein|ko|=|>)\s*(km|kilometers?|miles?|mi|kg|kilograms?|lbs?|pounds?|celsius|fahrenheit|°?c\b|°?f\b|meters?|\bm\b|feet|foot|ft)\b/i);
+  if(unitMatch){
+    const val = parseFloat(unitMatch[1]);
+    const norm = u => {
+      u = u.toLowerCase();
+      if(/^km|kilometer/.test(u)) return 'km';
+      if(/^mi/.test(u)) return 'mi';
+      if(/^kg|kilogram/.test(u)) return 'kg';
+      if(/^lb|pound/.test(u)) return 'lb';
+      if(/c$/.test(u) || /celsius/.test(u)) return 'c';
+      if(/f$/.test(u) || /fahrenheit/.test(u)) return 'f';
+      if(/^m$|meter/.test(u)) return 'm';
+      if(/feet|foot|ft/.test(u)) return 'ft';
+      return u;
+    };
+    const from = norm(unitMatch[2]), to = norm(unitMatch[3]);
+    let result = null;
+    const table = {
+      'km->mi': v => v*0.621371, 'mi->km': v => v/0.621371,
+      'kg->lb': v => v*2.20462, 'lb->kg': v => v/2.20462,
+      'c->f': v => v*9/5+32, 'f->c': v => (v-32)*5/9,
+      'm->ft': v => v*3.28084, 'ft->m': v => v/3.28084,
+    };
+    const key = from+'->'+to;
+    if(table[key]) result = table[key](val);
+    if(result !== null){
+      const r = Math.round(result*100)/100;
+      return currentLang==='ur' ? `${val} ${from} = ${r} ${to}.` : `${val} ${from} equals ${r} ${to}.`;
+    }
+  }
+
+  // ---- Notes / To-Do list (saved in this browser only) ----
+  const noteAdd = t.match(/^(?:note likho|add (?:a )?note|new note)[:\s]+(.+)$/i);
+  if(noteAdd){
+    const notes = JSON.parse(localStorage.getItem('jarvis_notes') || '[]');
+    notes.push(noteAdd[1].trim());
+    localStorage.setItem('jarvis_notes', JSON.stringify(notes));
+    return currentLang==='ur' ? `Note save kar diya (#${notes.length}): "${noteAdd[1].trim()}".` : `Note saved (#${notes.length}): "${noteAdd[1].trim()}".`;
+  }
+  if(/mere notes|show notes|list notes|notes dikhao|notes batao/.test(t)){
+    const notes = JSON.parse(localStorage.getItem('jarvis_notes') || '[]');
+    if(!notes.length) return currentLang==='ur' ? "Koi notes nahi hain." : "You have no notes.";
+    const list = notes.map((n,i) => `${i+1}. ${n}`).join('. ');
+    return currentLang==='ur' ? `Aapke notes: ${list}` : `Your notes: ${list}`;
+  }
+  if(/(sab )?notes (delete|clear) karo|clear (all )?notes|delete all notes/.test(t)){
+    localStorage.removeItem('jarvis_notes');
+    return currentLang==='ur' ? "Sab notes delete kar diye." : "All notes cleared.";
+  }
+  const noteDel = t.match(/note (?:number )?(\d+) delete karo|delete note (\d+)/);
+  if(noteDel){
+    const idx = parseInt(noteDel[1] || noteDel[2]) - 1;
+    const notes = JSON.parse(localStorage.getItem('jarvis_notes') || '[]');
+    if(idx >= 0 && idx < notes.length){
+      const removed = notes.splice(idx,1)[0];
+      localStorage.setItem('jarvis_notes', JSON.stringify(notes));
+      return currentLang==='ur' ? `Note delete kiya: "${removed}".` : `Deleted note: "${removed}".`;
+    }
+    return currentLang==='ur' ? "Ye note number nahi mila." : "That note number wasn't found.";
+  }
+
+  // ---- Timer (countdown, beeps + speaks when done) ----
+  const timerMatch = t.match(/(\d+)\s*(minute|min|mins|second|sec|secs|hour|hrs?)s?\s*(?:ka |ke liye )?timer|timer.*?(\d+)\s*(minute|min|mins|second|sec|secs|hour|hrs?)/i);
+  if(timerMatch && !isReminderPhraseCheck(t)){
+    const amount = parseInt(timerMatch[1] || timerMatch[3]);
+    const unitRaw = (timerMatch[2] || timerMatch[4]).toLowerCase();
+    const ms = /^sec/.test(unitRaw) ? amount*1000 : /^(min)/.test(unitRaw) ? amount*60000 : amount*3600000;
+    const lockedLang = currentLang;
+    setTimeout(() => {
+      playBeep();
+      const msg = lockedLang==='ur' ? `⏰ Timer khatam ho gaya! (${amount} ${unitRaw})` : `⏰ Timer's up! (${amount} ${unitRaw})`;
+      addLogEntry('JARVIS', msg);
+      speak(lockedLang==='ur' ? "Sir, aapka timer khatam ho gaya." : "Sir, your timer is up.");
+    }, ms);
+    return currentLang==='ur' ? `Timer laga diya — ${amount} ${unitRaw}.` : `Timer set for ${amount} ${unitRaw}.`;
+  }
+
+  // ---- Stopwatch ----
+  if(/stopwatch (start|shuru)/.test(t)){
+    stopwatchStart = Date.now();
+    return currentLang==='ur' ? "Stopwatch shuru." : "Stopwatch started.";
+  }
+  if(/stopwatch (stop|band|khatam)/.test(t)){
+    if(!stopwatchStart) return currentLang==='ur' ? "Stopwatch chal hi nahi raha." : "Stopwatch isn't running.";
+    const secs = Math.round((Date.now()-stopwatchStart)/1000);
+    stopwatchStart = null;
+    return currentLang==='ur' ? `Stopwatch rok diya — ${secs} second.` : `Stopwatch stopped — ${secs} seconds.`;
+  }
+
+  // ---- Coin flip / dice / random number ----
+  if(/coin (flip|uchalo|udao)|sikka (uchalo|udao)|flip a coin/.test(t)){
+    const r = Math.random() < 0.5;
+    return currentLang==='ur' ? (r ? "Chit (Heads)." : "Pat (Tails).") : (r ? "Heads." : "Tails.");
+  }
+  if(/\bdice\b|\bpasa\b|roll a die/.test(t)){
+    const r = Math.floor(Math.random()*6)+1;
+    return currentLang==='ur' ? `Dice pe ${r} aaya.` : `You rolled a ${r}.`;
+  }
+  const rangeMatch = t.match(/random number.*?(\d+)\s*(?:se|to)\s*(\d+)/);
+  if(rangeMatch){
+    const lo = parseInt(rangeMatch[1]), hi = parseInt(rangeMatch[2]);
+    const r = Math.floor(Math.random()*(hi-lo+1))+lo;
+    return currentLang==='ur' ? `Random number: ${r}` : `Random number: ${r}`;
+  }
+  if(/random number/.test(t)){
+    const r = Math.floor(Math.random()*100)+1;
+    return currentLang==='ur' ? `Random number (1-100): ${r}` : `Random number (1-100): ${r}`;
+  }
+
+  // ---- Number guessing game ----
+  if(/guess(ing)? (the )?number|number guess|guessing game/.test(t)){
+    guessGame.active = true;
+    guessGame.target = Math.floor(Math.random()*100)+1;
+    guessGame.attempts = 0;
+    return currentLang==='ur' ? "Maine 1 se 100 tak ek number socha hai — guess karo!" : "I'm thinking of a number between 1 and 100 — guess away!";
+  }
+
+  const opened = tryOpenCommand(raw);
+  if(opened) return opened;
+  return null;
+}
+
+/* ---------------- Smart AI fallback ---------------- */
+// Standalone version — calls Groq directly from the browser, no server needed.
+// Groq's free tier is far more generous than Gemini's (thousands of requests/day).
+// The key is NOT written in this file (safe to put on a public GitHub repo) —
+// it asks for your key once and remembers it in this browser only.
+function getApiKey(){
+  let key = localStorage.getItem('jarvis_groq_key');
+  if(!key){
+    key = window.prompt(
+      "Apni Groq API key paste karein (sirf ek dafa chahiye hogi, is browser mein yaad rahegi):\n\n" +
+      "Free key yahan se banayein (card ki zaroorat nahi): https://console.groq.com/keys"
+    );
+    if(key) localStorage.setItem('jarvis_groq_key', key.trim());
+  }
+  return key ? key.trim() : '';
+}
+let convoHistory = [];
+
+async function askAI(userText){
+  const apiKey = getApiKey();
+  if(!apiKey){
+    return currentLang==='ur'
+      ? "Pehle apni Groq API key set karein (page reload karke dobara try karein)."
+      : "Please set your Groq API key first (reload the page to be asked again).";
+  }
+  // Tried in order — if one is unavailable or rate-limited, the next is used automatically.
+  const MODEL_FALLBACKS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+  try{
+    const messages = [
+      { role: "system", content: "You are JARVIS, a capable personal AI assistant. Understand English, Urdu script, and Roman Urdu. Reply naturally in the user's language. Help with conversation, coding, debugging, explanations, planning, and general tasks. Be concise by default, but provide complete code when coding is requested." }
+    ];
+    for(const item of convoHistory.slice(-12)){
+      if(item.text) messages.push({ role: item.role==='assistant' ? 'assistant' : 'user', content: item.text });
+    }
+    messages.push({ role: "user", content: userText });
+
+    let response;
+    for(const model of MODEL_FALLBACKS){
+      response = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${apiKey}` },
+          body: JSON.stringify({ model, messages })
+        }
+      );
+      if(response.ok) break;
+      if(response.status === 401 || response.status === 403) break; // key problem, no point trying other models
+      // 404 (model retired) or 429 (rate-limited) -> try next model in the list
+    }
+    if(!response.ok){
+      if(response.status === 401 || response.status === 403){
+        localStorage.removeItem('jarvis_groq_key');
+        throw new Error('bad_key');
+      }
+      throw new Error('bad_status_' + response.status);
+    }
+    const data = await response.json();
+    const text = data.choices?.[0]?.message?.content?.trim();
+    if(text){
+      convoHistory.push({ role: 'user', text: userText });
+      convoHistory.push({ role: 'assistant', text });
+      if(convoHistory.length > 24) convoHistory = convoHistory.slice(-24);
+    }
+    return text || (currentLang==='ur' ? "Main is sawal ko process nahi kar saka." : "I wasn't able to process that, sir.");
+  }catch(err){
+    if(err.message === 'bad_key'){
+      return currentLang==='ur'
+        ? "Ye API key kaam nahi kar rahi. Page reload karein, nayi key daali jayegi."
+        : "That API key didn't work. Reload the page to enter a new one.";
+    }
+    return currentLang==='ur'
+      ? "Reasoning core se connection nahi ban saka. Internet check karein."
+      : "Couldn't reach the reasoning core. Please check your internet connection.";
+  }
+}
+
+async function handleInput(raw){
+  if(!raw || !raw.trim()) return;
+  // auto-switch language mode if Urdu script detected — but ONLY if the user
+  // hasn't manually picked EN/UR via the toggle. Manual choice always wins.
+  if(!langManuallySet){
+    const detected = detectLangFromText(raw);
+    if(detected !== currentLang){ currentLang = detected; applyLangUI(); }
+  }
+
+  addLogEntry('You', raw);
+  setTranscript(currentLang==='ur' ? 'Aap ne kaha' : 'You said', raw, false);
+
+  const basic = tryBasicCommand(raw);
+  setStatus('thinking');
+  const t0 = performance.now();
+  let reply;
+  if(basic){
+    reply = basic;
+    await new Promise(r => setTimeout(r, 220));
+  }else{
+    const asyncResult = await tryAsyncCommand(raw);
+    if(asyncResult){
+      reply = asyncResult;
+    }else{
+      reply = await askAI(raw);
+    }
+  }
+  const dt = Math.round(performance.now()-t0);
+  tLatency.textContent = dt + 'ms';
+  setStatus('online');
+  addLogEntry('JARVIS', reply);
+  setTranscript('Jarvis', reply.replace(/```[\s\S]*?```/g, currentLang==='ur' ? '[code neeche log mein hai]' : '[code shown below in log]'), false);
+  speak(reply.replace(/```[\s\S]*?```/g,'').replace(/`/g,''));
+}
+
+/* ---------------- Voice recognition wiring ---------------- */
+// continuousMode = "always listening" — once turned on with one tap, JARVIS
+// automatically re-opens the mic after each reply so you don't have to tap
+// the mic button again for every command. Tap the mic again to turn it off.
+let continuousMode = false;
+let resultThisSession = false;
+
+function maybeRestartListening(){
+  if(!continuousMode || !recognition || listening) return;
+  setTimeout(() => {
+    if(continuousMode && !listening){
+      try{ recognition.start(); }catch(e){ /* already starting, ignore */ }
+    }
+  }, 450);
+}
+
+if(SpeechRecognition){
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  applyLangUI();
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    listening = true;
+    resultThisSession = false;
+    micBtn.classList.add('active');
+    micHint.textContent = currentLang==='ur' ? 'Sun raha hoon…' : 'Listening…';
+    setStatus('listening');
+    setTranscript(currentLang==='ur' ? 'Sun raha hoon' : 'Listening', currentLang==='ur' ? 'Ab boliye…' : 'Speak now…', true);
+    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+      navigator.mediaDevices.getUserMedia({audio:true})
+        .then(stream => { window._jarvisStream = stream; startMicVisualizer(stream); })
+        .catch(()=>{ startFakeWave(); });
+    }else{
+      startFakeWave();
+    }
+  };
+  recognition.onend = () => {
+    listening = false;
+    micBtn.classList.remove('active');
+    micBtn.classList.toggle('engaged', continuousMode);
+    stopMicVisualizer();
+    stopFakeWave();
+    if(window._jarvisStream){ window._jarvisStream.getTracks().forEach(t=>t.stop()); window._jarvisStream=null; }
+    if(resultThisSession){
+      // a command was captured — handleInput()/speak() is running; that flow
+      // restarts the mic itself via maybeRestartListening() once JARVIS is
+      // done talking, so it doesn't try to listen over its own voice.
+      return;
+    }
+    // session ended with no result (silence/timeout) — in continuous mode,
+    // reopen the mic; otherwise go back to idle.
+    if(continuousMode){
+      micHint.textContent = currentLang==='ur' ? 'Sun raha hoon…' : 'Listening…';
+      setStatus('listening');
+      maybeRestartListening();
+    }else{
+      micHint.textContent = currentLang==='ur' ? 'Bolne ke liye tap karein' : 'Tap to speak';
+      setStatus('online');
+    }
+  };
+  recognition.onerror = (event) => {
+    listening = false;
+    micBtn.classList.remove('active');
+    micBtn.classList.toggle('engaged', continuousMode);
+    stopMicVisualizer();
+    stopFakeWave();
+    if(window._jarvisStream){ window._jarvisStream.getTracks().forEach(t=>t.stop()); window._jarvisStream=null; }
+    // "no-speech" just means silence/timeout — normal in continuous mode, no need to alarm the user
+    if(event && event.error !== 'no-speech'){
+      setTranscript(currentLang==='ur' ? 'Ghalti' : 'Error', currentLang==='ur' ? 'Sun nahi saka. Dobara koshish karein.' : 'Could not hear that. Try again.', true);
+    }
+    if(continuousMode){
+      setStatus('listening');
+      maybeRestartListening();
+    }else{
+      micHint.textContent = currentLang==='ur' ? 'Bolne ke liye tap karein' : 'Tap to speak';
+      setStatus('online');
+    }
+  };
+  recognition.onresult = (event) => {
+    resultThisSession = true;
+    const said = event.results[0][0].transcript;
+    handleInput(said);
+  };
+
+  micBtn.addEventListener('click', () => {
+    if(continuousMode || listening){
+      continuousMode = false;
+      micBtn.classList.remove('engaged');
+      if(listening) recognition.stop();
+      micHint.textContent = currentLang==='ur' ? 'Bolne ke liye tap karein' : 'Tap to speak';
+      setStatus('online');
+    }else{
+      continuousMode = true;
+      micBtn.classList.add('engaged');
+      try{ recognition.start(); }catch(e){ /* ignore if already starting */ }
+    }
+  });
+}else{
+  micHint.textContent = 'Voice not supported — use text';
+  micBtn.style.opacity = '0.4';
+  micBtn.style.cursor = 'not-allowed';
+}
+
+sendBtn.addEventListener('click', () => {
+  const val = textInput.value;
+  textInput.value = '';
+  handleInput(val);
+});
+textInput.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){ sendBtn.click(); }
+});
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => handleInput(chip.dataset.cmd));
+});
+</script>
+</body>
+</html>
