@@ -1177,7 +1177,7 @@ async function askAI(userText){
       : "Please set your Groq API key first (reload the page to be asked again).";
   }
   // Tried in order — if one is unavailable or rate-limited, the next is used automatically.
-  const MODEL_FALLBACKS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+  const MODEL_FALLBACKS = ["llama-3.3-70b-versatile"];
   try{
     const messages = [
       { role: "system", content: "You are JARVIS, a capable personal AI assistant. Understand English, Urdu script, and Roman Urdu. Reply naturally in the user's language. Help with conversation, coding, debugging, explanations, planning, and general tasks. Be concise by default, but provide complete code when coding is requested." }
